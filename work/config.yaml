@@ -92,10 +92,13 @@ mcp_servers:
 security:
   allow_lazy_installs: false
 
-# Không bật kênh/tích hợp nào ở Bước 9 (Telegram là Bước 10; không bật API server 8642 trong Pha 0).
+# Bước 10a: chỉ Telegram (DM, allowlist TELEGRAM_ALLOWED_USERS trong <profile>/env). Không bật API server 8642 trong Pha 0.
 platforms:
   telegram:
-    enabled: false
+    enabled: true                     # Bước 10a: long polling (không đặt TELEGRAM_WEBHOOK_URL → không mở cổng)
+    unauthorized_dm_behavior: ignore  # người ngoài allowlist: im lặng, không pairing code, không trả lời
+    allowed_chats: "0"                # cổng cứng cho group/supergroup/channel: chat id 0 không tồn tại → không xử lý tin nhóm/kênh; DM không bị ảnh hưởng
+    require_mention: true             # lớp phụ cho nhóm (nếu allowed_chats bị gỡ)
   api_server:
     enabled: false
 plugins:

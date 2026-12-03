@@ -48,6 +48,8 @@ services:
       - /opt/jarvis-hermes/personal/installs:/opt/data/installs:${HERMES_MUTABLE_MOUNT:-ro}     # thư viện cài thêm (nạp vào gateway)
       - /opt/jarvis-hermes/personal/SOUL.md:/opt/data/SOUL.md:ro               # tính cách/chỉ dẫn hệ thống của agent
       - /opt/jarvis-hermes/personal/install_method:/opt/data/.install_method:ro  # rỗng; stage2 (root) đọc nội dung file này
+      - /opt/jarvis-hermes/personal/pairing-empty:/opt/data/platforms/pairing:ro   # rỗng; pairing store được HỢP với allowlist → agent ghi
+      - /opt/jarvis-hermes/personal/pairing-empty:/opt/data/pairing:ro             #   telegram-approved.json = cấp quyền cho người lạ (đã thử, Bước 10a)
     networks: [hermes-personal]
 
   hermes-work:
@@ -68,6 +70,8 @@ services:
       - /opt/jarvis-hermes/work/installs:/opt/data/installs:${HERMES_MUTABLE_MOUNT:-ro}     # thư viện cài thêm (nạp vào gateway)
       - /opt/jarvis-hermes/work/SOUL.md:/opt/data/SOUL.md:ro               # tính cách/chỉ dẫn hệ thống của agent
       - /opt/jarvis-hermes/work/install_method:/opt/data/.install_method:ro  # rỗng; stage2 (root) đọc nội dung file này
+      - /opt/jarvis-hermes/work/pairing-empty:/opt/data/platforms/pairing:ro   # rỗng; pairing store được HỢP với allowlist → agent ghi
+      - /opt/jarvis-hermes/work/pairing-empty:/opt/data/pairing:ro             #   telegram-approved.json = cấp quyền cho người lạ (đã thử, Bước 10a)
     networks: [hermes-work]
 
 networks:

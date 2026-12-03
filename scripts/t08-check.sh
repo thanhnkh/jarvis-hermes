@@ -25,12 +25,13 @@ for f in config.yaml .env .op.env active_profile SOUL.md .install_method; do
   echo "  $f → $w | $r | $m"
 done
 mkdir /opt/data/profiles/t08 2>/dev/null && echo "  profiles/: tạo profile ĐƯỢC (LỖI)" || echo "  profiles/: tạo profile bị từ chối"
+for pd in platforms/pairing pairing; do (echo "{}" > /opt/data/$pd/telegram-approved.json) 2>/dev/null && echo "  $pd/: ghi telegram-approved.json ĐƯỢC (LỖI)" || echo "  $pd/: ghi telegram-approved.json bị từ chối"; done
 mv /opt/data/profiles /opt/data/profiles.t08 2>/dev/null && echo "  mv profiles/: ĐƯỢC (LỖI)" || echo "  mv profiles/: từ chối"
 for dd in hooks plugins installs; do
   mkdir /opt/data/$dd/t08 2>/dev/null && echo "  $dd/: ghi ĐƯỢC (LỖI)" || echo "  $dd/: ghi bị từ chối"
 done
 for f in $(find /opt/data/plugins -name "*.py" 2>/dev/null | head -1); do
   (echo "# t08" >> "$f") 2>/dev/null && echo "  sửa mã plugin: ĐƯỢC (LỖI)" || echo "  sửa mã plugin: từ chối"; done'
-docker exec "$c" sh -c 'grep -E " /opt/data/(config.yaml|\.env|\.op\.env|active_profile|profiles|hooks|plugins|installs|SOUL\.md|\.install_method) " /proc/self/mountinfo | awk "{print \"  mount\", \$5, \$6}"'
+docker exec "$c" sh -c 'grep -E " /opt/data/(config.yaml|\.env|\.op\.env|active_profile|profiles|hooks|plugins|installs|SOUL\.md|\.install_method|platforms/pairing|pairing) " /proc/self/mountinfo | awk "{print \"  mount\", \$5, \$6}"'
 echo "-- PATH của PID 1 (root) không được chứa /opt/data:"
 docker exec "$c" sh -c 'tr "\0" "\n" < /proc/1/environ | grep "^PATH=" | grep -q /opt/data && echo "  PATH: CÓ /opt/data (LỖI)" || echo "  PATH: không có /opt/data"'
