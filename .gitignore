@@ -1,0 +1,15 @@
+# Secrets & runtime data — never commit (Bước 6)
+.env
+*.env
+.env.*
+data/
+*.db
+*.sqlite
+auth.json
+sessions/
+logs/
+backup*/
+*.key
+*.pem
+id_*
+*_deploy*
