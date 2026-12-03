@@ -1,0 +1,77 @@
+# Hermes Pha 0 — hai container gateway (Bước 9). docker compose v2 (ADR-22).
+# Đặt tại /opt/jarvis-hermes/hermes/compose.yaml; bản gốc trong repo: hermes/compose.yaml
+# Không chứa secret: khóa nằm trong /opt/jarvis-hermes/<profile>/env (root:10000 640), mount :ro vào /opt/data/.env.
+name: hermes
+
+x-hermes-common: &hermes-common
+  image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
+  command: ["gateway", "run"]        # entrypoint s6 hạ quyền xuống user hermes (UID 10000) trước khi chạy
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  # Tối thiểu để /init (s6, chạy root) khởi động rồi hạ quyền; đã thử bỏ từng cái (Bước 9):
+  #   SETUID, SETGID  — s6-setuidgid hạ quyền xuống hermes (thiếu: "unable to set supplementary group list")
+  #   CHOWN, FOWNER   — chown/chmod thư mục runtime /run/hermes-service, config.yaml, .env
+  #   DAC_READ_SEARCH — root đi vào /opt/data (700, chủ 10000); thay cho DAC_OVERRIDE (không cho ghi đè quyền)
+  #   KILL            — s6 (root) gửi tín hiệu dừng tới tiến trình của hermes (thiếu: docker stop phải SIGKILL sau 10s)
+  cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID, KILL]
+  mem_limit: 2g
+  memswap_limit: 2g                  # = mem_limit: không dùng thêm swap
+  cpus: 1.0
+  oom_score_adj: 500                 # Jarvis = 0 → Hermes bị tắt trước khi thiếu RAM (ADR-23)
+  environment:
+    # PATH mặc định của image có /opt/data/.local/bin (agent ghi được) đứng trước /usr/bin, và stage2 chạy root
+    # gọi grep/chown/... theo tên → agent chiếm root khi container khởi động lại (đã thử, Bước 9). Bỏ mục đó:
+    PATH: /opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+  # Không ports (dashboard ở Bước 10), không docker.sock, không privileged, không network_mode host.
+
+services:
+  hermes-personal:
+    <<: *hermes-common
+    container_name: hermes-personal
+    hostname: hermes-personal
+    volumes:
+      - /opt/jarvis-hermes/personal/data:/opt/data
+      # Agent (terminal local, uid hermes) sở hữu /opt/data → các file điều khiển dưới đây phải mount :ro từ
+      # file root:10000 640 bên ngoài, nếu không agent tự tắt được approval (đã thử trên container giả, Bước 9):
+      - /opt/jarvis-hermes/personal/config.yaml:/opt/data/config.yaml:ro  # LUÔN ro: Hermes ghi config bằng rename → EBUSY trên file bind-mount, rw vô dụng
+      - /opt/jarvis-hermes/personal/env:/opt/data/.env:ro                    # HERMES_YOLO_MODE=1 trong .env = tắt mọi approval
+      - /opt/jarvis-hermes/personal/op.env:/opt/data/.op.env:ro              # rỗng; .op.env cũng được nạp như .env
+      - /opt/jarvis-hermes/personal/active_profile:/opt/data/active_profile:ro  # "default"; ghi tên khác = dùng config khác
+      - /opt/jarvis-hermes/personal/profiles-empty:/opt/data/profiles:ro     # rỗng; chặn tạo profile có config riêng
+      - /opt/jarvis-hermes/personal/hooks-empty:/opt/data/hooks:ro           # rỗng; gateway tự nạp hooks/<tên>/handler.py
+      - /opt/jarvis-hermes/personal/plugins:/opt/data/plugins:${HERMES_MUTABLE_MOUNT:-ro}       # mã plugin (advanced-delegation)
+      - /opt/jarvis-hermes/personal/installs:/opt/data/installs:${HERMES_MUTABLE_MOUNT:-ro}     # thư viện cài thêm (nạp vào gateway)
+      - /opt/jarvis-hermes/personal/SOUL.md:/opt/data/SOUL.md:ro               # tính cách/chỉ dẫn hệ thống của agent
+      - /opt/jarvis-hermes/personal/install_method:/opt/data/.install_method:ro  # rỗng; stage2 (root) đọc nội dung file này
+    networks: [hermes-personal]
+
+  hermes-work:
+    <<: *hermes-common
+    container_name: hermes-work
+    hostname: hermes-work
+    volumes:
+      - /opt/jarvis-hermes/work/data:/opt/data
+      # Agent (terminal local, uid hermes) sở hữu /opt/data → các file điều khiển dưới đây phải mount :ro từ
+      # file root:10000 640 bên ngoài, nếu không agent tự tắt được approval (đã thử trên container giả, Bước 9):
+      - /opt/jarvis-hermes/work/config.yaml:/opt/data/config.yaml:ro  # LUÔN ro: Hermes ghi config bằng rename → EBUSY trên file bind-mount, rw vô dụng
+      - /opt/jarvis-hermes/work/env:/opt/data/.env:ro                    # HERMES_YOLO_MODE=1 trong .env = tắt mọi approval
+      - /opt/jarvis-hermes/work/op.env:/opt/data/.op.env:ro              # rỗng; .op.env cũng được nạp như .env
+      - /opt/jarvis-hermes/work/active_profile:/opt/data/active_profile:ro  # "default"; ghi tên khác = dùng config khác
+      - /opt/jarvis-hermes/work/profiles-empty:/opt/data/profiles:ro     # rỗng; chặn tạo profile có config riêng
+      - /opt/jarvis-hermes/work/hooks-empty:/opt/data/hooks:ro           # rỗng; gateway tự nạp hooks/<tên>/handler.py
+      - /opt/jarvis-hermes/work/plugins:/opt/data/plugins:${HERMES_MUTABLE_MOUNT:-ro}       # mã plugin (advanced-delegation)
+      - /opt/jarvis-hermes/work/installs:/opt/data/installs:${HERMES_MUTABLE_MOUNT:-ro}     # thư viện cài thêm (nạp vào gateway)
+      - /opt/jarvis-hermes/work/SOUL.md:/opt/data/SOUL.md:ro               # tính cách/chỉ dẫn hệ thống của agent
+      - /opt/jarvis-hermes/work/install_method:/opt/data/.install_method:ro  # rỗng; stage2 (root) đọc nội dung file này
+    networks: [hermes-work]
+
+networks:
+  hermes-personal:
+    external: true                   # 10.88.0.0/24, tạo ở Bước 8
+  hermes-work:
+    external: true                   # 10.88.1.0/24, tạo ở Bước 8

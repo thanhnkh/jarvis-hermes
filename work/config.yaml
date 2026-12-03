@@ -1,0 +1,104 @@
+# Hermes Pha 0 — hermes-work. Không chứa secret: khóa LiteLLM nằm trong /opt/data/.env (LITELLM_HERMES_KEY).
+# Đối chiếu schema Hermes Agent v0.23.6 (_config_version 56). Bản gốc trong repo: hermes/work.config.yaml
+_config_version: 56
+
+# Hai named provider cùng trỏ litellm-hermes (DNS trong network hermes-work).
+providers:
+  litellm-claude:
+    base_url: "http://litellm-hermes:4000"       # không có /v1: Hermes tự thêm /v1/messages
+    api_mode: anthropic_messages
+    key_env: LITELLM_HERMES_KEY
+  litellm-openai:
+    base_url: "http://litellm-hermes:4000/v1"
+    api_mode: chat_completions
+    key_env: LITELLM_HERMES_KEY
+
+model:
+  provider: litellm-claude
+  default: router
+
+delegation:
+  backend: model_map                            # backend của plugin advanced-delegation
+  backends:
+    model_map:
+      options:
+        - name: router
+          description: "Default. Quick, cheap tasks: lookups, short summaries, formatting, simple edits."
+          provider: litellm-claude
+          model: router
+        - name: planner
+          description: "Multi-step planning: break a goal into steps, compare options, decide an approach before acting."
+          provider: litellm-openai
+          model: planner
+        - name: researcher
+          description: "Reading-heavy research: go through many sources or long documents and report findings with references."
+          provider: litellm-openai
+          model: researcher
+        - name: reviewer
+          description: "Careful independent review: critique a plan, draft or conclusion and find errors or gaps."
+          provider: litellm-claude
+          model: reviewer
+      default: router
+  max_concurrent_children: 2
+
+auxiliary:
+  compression:       {provider: litellm-claude, model: router}
+  approval:          {provider: litellm-claude, model: router}
+  background_review: {provider: litellm-claude, model: router}
+  curator:           {provider: litellm-claude, model: router}
+
+cron:
+  model: router                                 # model cho cron job
+  model_provider: litellm-claude                # cron.provider là bộ lập lịch, KHÔNG phải nhà cung cấp model
+
+compression:
+  enabled: true
+  threshold_tokens: 90000
+
+approvals:
+  mode: manual
+  cron_mode: deny
+
+memory:
+  write_approval: true
+
+skills:
+  write_approval: true
+
+curator:
+  enabled: true
+  consolidate: false
+
+terminal:
+  backend: local
+
+agent:
+  max_turns: 40
+  run_budget_seconds: 900
+  api_max_retries: 2
+
+mcp_servers:
+  tombrain:
+    url: "http://10.88.1.1:6000/mcp"                  # brain_mcp qua gateway của hermes-work (đã thử thông ở Bước 8)
+    tools:
+      include: [search_books, search_notes, list_books]
+      prompts: false
+      resources: false
+    sampling:
+      enabled: false                            # không cho brain_mcp gọi ngược model
+
+# Đề xuất thêm (ngoài yêu cầu): không tự cài plugin "default" từ catalog trực tuyến lúc khởi động,
+# không tự cài thư viện theo nhu cầu. Lệnh `hermes plugins install` gõ tay vẫn chạy.
+security:
+  allow_lazy_installs: false
+
+# Không bật kênh/tích hợp nào ở Bước 9 (Telegram là Bước 10; không bật API server 8642 trong Pha 0).
+platforms:
+  telegram:
+    enabled: false
+  api_server:
+    enabled: false
+plugins:
+  enabled:
+    - advanced-delegation
+  disabled: []
